@@ -78,8 +78,8 @@ h2{margin:28px 0 10px}.ach{padding:8px 10px;border:1px solid var(--line);border-
 <section id="menu">
  <div class="top"><span>🎓 Formatura: Técnico em Administração</span><span class="coins" id="coins">0 🪙</span></div>
  <h1 id="ttl">Duelo na sala do Professor Euler</h1>
- <p class="sub">Euler trancou a porta e só abre se você vencer. Responda as perguntas de ADM para derrotá-lo. Cuidado com as pegadinhas! Vença as 7 salas para desbloquear os 7 vídeos. Se quiser, compre um herói mais forte com as moedas que ganhar.</p>
- <h2>🎬 Vídeos da turma</h2><p class="sub" id="prog"></p><div class="grid" id="gal"></div><h2>Heróis</h2><div class="grid" id="shop"></div>
+ <p class="sub">Euler trancou a porta e só abre se você vencer. Responda as perguntas de ADM para derrotá-lo. Cuidado com as pegadinhas! Vença as 7 salas, ganhe moedas e escolha quais vídeos e heróis deseja comprar na loja. Suas compras ficam salvas neste aparelho.</p>
+ <h2>🎬 Loja de vídeos da turma</h2><p class="sub" id="prog"></p><div class="grid" id="gal"></div><h2>🦸 Loja de heróis</h2><div class="grid" id="shop"></div>
  <h2>Atributos</h2><p class="sub">Valem para qualquer herói e já vêm equipados. Toque para equipar ou desequipar.</p><button id="eqall" class="ghost" style="margin-bottom:12px">Equipar todos</button><div class="grid" id="attrs"></div><div id="secret"></div>
  <h2>Conquistas</h2><div id="achs"></div><div id="toast" class="toast hide"></div>
  <div class="cta"><button id="go">⚔️ Entrar na sala</button></div>
@@ -187,7 +187,7 @@ const HURT=['Ai! Foi só sorte!','Hmm... você estudou.','Impossível! Eu escrev
 const $=id=>document.getElementById(id);
 let S={coins:0,owned:['p'],sel:'p'};
 try{const r=JSON.parse(localStorage.getItem('adm_euler')||'null');if(r&&r.owned)S=r}catch(e){}
-S.st=Object.assign({w:0,mx:0,tc:0,ra:0,earned:0,clean:0},S.st||{});S.attrs=S.attrs||[];S.off=S.off||[];S.ach=S.ach||[];
+S.st=Object.assign({w:0,mx:0,tc:0,ra:0,earned:0,clean:0},S.st||{});S.attrs=S.attrs||[];S.off=S.off||[];S.ach=S.ach||[];S.videos=Array.isArray(S.videos)?S.videos:[];
 function save(){try{localStorage.setItem('adm_euler',JSON.stringify(S))}catch(e){}}
 const ch=id=>CH.find(x=>x.id===id);
 function show(s){['menu','game','end'].forEach(x=>$(x).classList.toggle('hide',x!==s))}
@@ -237,11 +237,12 @@ const VD=[
 {t:'Operação Ana',d:'2:06',s:'3-ana.mp4'},
 {t:'Felipe, o Último Guardião dos Memes',d:'2:11',s:'4-felipe.mp4'},
 {t:'Lucas e Matias',d:'3:39',s:'5-lucas-matias.mp4'},
-{t:'Missão Secreta: Administração',d:'4:33',s:'6-missao-secreta.mp4'},
+{t:'Erica — A Lenda da Administração',d:'Vídeo especial',s:'erica_a_lenda_da_administracao.mp4'},
 {t:'A Jornada da Turma',d:'4:50',s:'7-jornada.mp4'}];
 const EH=[80,100,100,120,140,160,200];
 function rm(){return Math.min(S.room||0,6)}
-function gal(){const n=S.room||0;$('gal').innerHTML=VD.map((v,i)=>i<n?`<div class="card" style="--c:#4ade80"><div class="b"><div class="n">🎬 ${v.t}</div><div class="p">${v.d}</div><button data-pv="${i}">▶️ Assistir</button></div></div>`:`<div class="card" style="--c:#475569"><div class="b"><div class="n">🔒 Vídeo ${i+1}</div><div class="p">Vença a sala ${i+1} para desbloquear</div><button disabled>Bloqueado</button></div></div>`).join('');$('prog').textContent='Salas vencidas: '+n+' de 7';$('go').textContent=n>=7?'⚔️ Jogar de novo':'⚔️ Entrar na sala '+(n+1)}
+const VIDEO_PRICES=[300,350,400,450,500,600,700];
+function gal(){const n=S.room||0;$('gal').innerHTML=VD.map((v,i)=>{const own=S.videos.includes(i);return `<div class="card" style="--c:${own?'#4ade80':'#a78bfa'}"><div class="b"><div class="n">${own?'🎬':'🔒'} ${v.t}</div><div class="p">${v.d} · ${own?'Comprado':'Disponível após vencer a sala '+(i+1)}</div>${own?`<button data-pv="${i}">▶️ Assistir</button>`:`<button data-buy-video="${i}" ${n<i+1||S.coins<VIDEO_PRICES[i]?'disabled':''}>Comprar ${VIDEO_PRICES[i]} 🪙</button>`}</div></div>`}).join('');$('prog').textContent='Salas vencidas: '+n+' de 7 · Vídeos comprados: '+S.videos.length+'/7';$('go').textContent=n>=7?'⚔️ Jogar de novo':'⚔️ Entrar na sala '+(n+1)}
 function pv(i){const v=$('vv');v.src=VD[i].s;$('vp').classList.remove('hide');v.play().catch(()=>{})}
 
 const SC=[
@@ -313,16 +314,16 @@ function answer(k){
 }
 $('next').onclick=nextQ;
 function finish(w){
- setTimeout(()=>{if(w){G.gain+=Math.round(100*(1+G.A.coin+(G.c.coin||0)))}S.coins+=G.gain;S.st.earned+=G.gain;if(w){S.st.w++;if((S.room||0)<7){S.room=(S.room||0)+1;G.un='🎬 Vídeo desbloqueado: '+VD[S.room-1].t+'!'}if(!G.lost)S.st.clean=1}checkAch();
+ setTimeout(()=>{if(w){G.gain+=Math.round(100*(1+G.A.coin+(G.c.coin||0)))}S.coins+=G.gain;S.st.earned+=G.gain;if(w){S.st.w++;if((S.room||0)<7)S.room=(S.room||0)+1;if(!G.lost)S.st.clean=1}checkAch();
   $('endImg').src=G.c.img;$('endImg').alt=G.c.name;
   $('endT').textContent=w?'🎓 Euler derrotado!':'💀 Euler te reprovou...';
-  $('endP').textContent=w?(G.un?G.un+' ':'A porta se abriu! ')+(S.room>=7&&G.un?'Você zerou o jogo! ':'')+'Ganhou '+G.gain+' moedas (inclui o bônus da vitória).':'Você ganhou '+G.gain+' moedas pelos acertos. Compre um herói melhor e tente de novo.';
-  show('end');$('seeV').classList.toggle('hide',!G.un)},1400)}
+  $('endP').textContent=w?((S.room>=7?'Você zerou as 7 salas! ':'A porta se abriu! ' )+'Ganhou '+G.gain+' moedas. Use-as na loja para comprar vídeos e heróis.'):('Você ganhou '+G.gain+' moedas pelos acertos. Compre um herói melhor e tente de novo.');
+  show('end');$('seeV').classList.add('hide')},1400)}
 $('again').onclick=()=>{shop();show('menu')};
 $('quit').onclick=()=>{clearInterval(T);S.coins+=G.gain;S.st.earned+=G.gain;checkAch();shop();show('menu')};
-$('gal').onclick=e=>{const b=e.target.closest('button[data-pv]');if(b)pv(+b.dataset.pv)};
+$('gal').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pv!==undefined){pv(+b.dataset.pv);return}if(b.dataset.buyVideo!==undefined){const i=+b.dataset.buyVideo,price=VIDEO_PRICES[i];if(!S.videos.includes(i)&&S.room>=i+1&&S.coins>=price){S.coins-=price;S.videos.push(i);save();shop();toast('🎬 '+VD[i].t+' comprado!') }}};
 $('seeV').onclick=()=>pv(S.room-1);
 $('vpx').onclick=()=>{const v=$('vv');v.pause();v.removeAttribute('src');v.load();$('vp').classList.add('hide')};
-let tc=0;$('ttl').onclick=()=>{if(++tc>=5){tc=0;S.room=7;save();shop();toast('🔓 Tudo desbloqueado')}clearTimeout($('ttl').h);$('ttl').h=setTimeout(()=>tc=0,2000)};
+
 shop();
 </script></body></html>
